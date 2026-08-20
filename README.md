@@ -5,7 +5,7 @@
 
 BlockGit 希望让 Minecraft 建筑像软件源码一样被 `stage`、`commit`、`branch`、`diff`、`merge`、`push` 和 `review`。
 
-项目同时规划配套的 Web 协作平台 **BlockHub**，用于仓库托管、权限管理、Pull Request、文本差异审查和贡献统计。BlockHub 不提供 3D 世界渲染；所有三维差异和冲突交互均在 Minecraft 客户端内完成。
+项目首选使用 **Gitea** 承担仓库托管、组织权限、Pull Request、Review、Issue 和受保护分支，不再从零开发一套通用 Git 协作平台。BlockGit 只补充 Minecraft 特有的语义检查、文本报告、游戏身份桥接和游戏内 3D 交互；**BlockHub** 保留为可选的预配置发行方案，由 Gitea、BlockGit Gitea Bridge 与 BlockGit Identity 组合而成。
 
 > [!IMPORTANT]
 > BlockGit 目前处于设计与技术验证阶段，尚无可供日常使用的正式版本。当前工作的重点是验证世界数据往返、Git/JGit 对象格式、多人变更归属、暂存模型和安全检出。
@@ -25,7 +25,7 @@ BlockGit 希望让 Minecraft 建筑像软件源码一样被 `stage`、`commit`�
 - Anvil/NBT、Registry、Chunk、Block Entity 和世界存档格式；
 - WorldEdit、建筑工具、服务端事件追踪或 Mod/插件兼容；
 - Git 合并算法、三方 diff、内容寻址存储或大规模数据性能优化；
-- TypeScript/React、代码审查界面、文本 diff 与权限系统；
+- Gitea API、Webhook、Actions、Commit Status、OIDC 与 Git 托管集成；
 - 身份认证、应用安全、服务端运维或自托管平台；
 - 游戏内 UI、原生渲染、3D overlay 和冲突交互；
 - 大型建筑、校园还原、地图制作或多人创作项目管理；
@@ -59,10 +59,10 @@ Minecraft World / Workspace
    Git commit · branch · merge
             │
             ▼
- GitHub / Gitea / BlockHub Remote
-            │
-            ▼
- BlockHub PR · Text Diff · Review
+       Gitea / compatible Git Remote
+             │
+             ▼
+ Gitea PR · BlockGit Check · Review
 ```
 
 三维空间相关操作保留在游戏内：
@@ -80,12 +80,14 @@ Minecraft Client
 | 项目 | 当前决定 |
 | --- | --- |
 | 项目名称 | BlockGit |
-| Web 协作平台 | BlockHub |
+| 首选 Web 协作底座 | Gitea |
+| BlockHub 定位 | Gitea + BlockGit Gitea Bridge + BlockGit Identity 的可选预配置发行方案 |
 | 首发游戏版本 | Minecraft Java Edition 1.21.8 |
 | 首发加载器 | Fabric |
 | 后续适配顺序 | NeoForge → Forge → Paper |
 | 首版追踪范围 | Build Profile |
 | 版本库基础 | Git/JGit，兼容标准 Git 远程 |
+| Gitea 集成方式 | API、Webhook、Actions、Commit Status 与 OIDC；MVP 不 Fork Gitea |
 | Web 差异展示 | 类似 GitHub 的结构化文本 diff |
 | 3D 差异展示 | 只在 Minecraft 客户端内提供 |
 | 默认用户身份 | 游戏认证身份与 Java UUID 绑定 |
@@ -113,7 +115,7 @@ Git Commit
                   └─ Build Profile Entities
 ```
 
-仓库可以推送到 GitHub、Gitea 或其他标准 Git 服务。普通 Git 平台负责对象和分支托管；BlockGit/BlockHub 负责 Minecraft 语义 diff、合并检查和审查信息。
+仓库可以推送到 Gitea、GitHub 或其他标准 Git 服务。Gitea 是首个重点支持的协作宿主，负责 Git 对象、分支、PR、Review 和权限；BlockGit Checker 或 Gitea Bridge 负责生成 Minecraft 语义 diff、兼容性检查与合并检查。Core 通过 GitHostAdapter 保持平台无关，不能把仓库格式绑定到 Gitea。
 
 ### 2. Workspace
 
@@ -168,29 +170,30 @@ BlockGit 计划实现真正的 `HEAD → Index → Working Tree` 三态模型，
 - Block Entity 尝试进行 NBT 字段级合并；
 - 无法证明安全的情况默认产生冲突，而不是覆盖数据。
 
-BlockHub 以文本展示坐标、BlockState、NBT 路径和 Before/After；Minecraft 客户端负责把相同结构化 diff 渲染成 3D overlay，并提供空间化冲突解决。
+Gitea 使用原生文本 diff 和 BlockGit 生成的 PR 报告展示坐标、BlockState、NBT 路径和 Before/After；Minecraft 客户端负责把相同结构化 diff 渲染成 3D overlay，并提供空间化冲突解决。
 
-### 6. 身份与 BlockHub 登录
+### 6. 身份与 Gitea 登录
 
-用户默认通过游戏已经认证的 Java UUID 建立 BlockGit 身份。在可信游戏会话中，玩家可以发起一次性账户绑定，在 HTTPS 页面设置 BlockHub 登录凭据。
+用户默认通过游戏已经认证的 Java UUID 建立 BlockGit 身份。在可信游戏会话中，玩家可以发起一次性账户绑定，在 HTTPS 页面设置 BlockGit Identity 登录凭据。
 
-绑定完成后，用户无需启动 Minecraft，也可以独立登录 BlockHub，浏览仓库、审查 PR 或执行其角色允许的管理操作。密码不会通过 Minecraft 聊天、命令参数或服务端日志明文传输。
+绑定完成后，在已接入 BlockGit Identity 的自托管 Gitea/BlockHub 实例中，用户无需启动 Minecraft，即可通过 OIDC 登录 Gitea。无实例管理权的第三方 Gitea 继续使用原有登录方式，再通过 OAuth2 与 BlockGit User 建立一次性账户关联。BlockGit 密码不会同步给 Gitea，也不会通过 Minecraft 聊天、命令参数或服务端日志明文传输。
 
 游戏认证只负责确认身份，不自动授予仓库权限；组织、仓库、分支和 Workspace 仍分别执行授权检查。
 
-## BlockGit 与 BlockHub 的边界
+## BlockGit 与 Gitea 的边界
 
-| 能力 | Minecraft / BlockGit | BlockHub Web |
+| 能力 | Minecraft / BlockGit | Gitea Web |
 | --- | --- | --- |
 | 世界读取与写入 | 是 | 否 |
 | status / stage / commit | 是 | 查看状态与提交记录 |
 | 3D diff 与投影 | 是 | 否 |
 | 三维冲突解决 | 是 | 否 |
-| 文本 diff | CLI/游戏内可用 | 是，主要审查方式 |
-| Pull Request 与审批 | 可发起/同步 | 是 |
-| 组织、权限与贡献统计 | 执行 Workspace 权限 | 是 |
+| 文本 diff | 生成结构化 diff | 原生 diff + BlockGit 文本报告 |
+| 语义完整性与合并检查 | BlockGit Core | 通过 Actions/Bridge 回写状态 |
+| Pull Request、Issue 与审批 | 可发起/同步 | Gitea 原生提供 |
+| 组织、团队与分支权限 | 执行 Workspace 权限 | Gitea 为仓库授权事实来源 |
 
-BlockHub 不计划实现 WebGL 世界查看器。需要理解空间关系时，用户可以从 Commit 或 PR 获取标识，并在 Minecraft 中打开对应的 3D diff。
+Web 端不计划实现 WebGL 世界查看器。需要理解空间关系时，用户可以从 Commit 或 PR 获取标识，并在 Minecraft 中打开对应的 3D diff。BlockHub 若提供，只是上述组件的安装与配置组合，不是独立重写的 Git 托管平台。
 
 ## 当前开发路线
 
@@ -214,15 +217,16 @@ BlockHub 不计划实现 WebGL 世界查看器。需要理解空间关系时，�
 
 - Server Companion、Workspace、ACL、Lock/Freeze；
 - 多人 ChangeTransaction 与按操作者暂存；
-- 游戏 UUID 绑定和 BlockHub Web 凭据；
+- 游戏 UUID 绑定、BlockGit Identity 凭据、受管 Gitea OIDC 登录和第三方 Gitea OAuth2 AccountLink；
 - 独立副本间的远程同步和非冲突合并。
 
-### P3：BlockHub Beta
+### P3：Gitea 集成 Beta
 
-- 仓库、Commit 和结构化 Text Diff；
-- Pull Request、审批、受保护分支与审计；
-- GitHub/Gitea 仓库关联；
-- 贡献统计和基础组织权限。
+- 可复用的 Gitea Actions 语义检查工作流；
+- 必要时提供 Gitea Bridge，用于统一 Webhook、幂等任务和 Commit Status 回写；
+- PR 的结构化文本摘要、完整报告链接和“在 Minecraft 中打开”标识；
+- Gitea 受保护分支强制 BlockGit Check；
+- BlockGit Identity 与 Gitea OIDC 账户关联。
 
 详细退出条件和后续阶段见 [开发文档](docs/DEVELOPMENT.md#9-mvp-范围与开发路线)。
 
@@ -236,9 +240,10 @@ BlockHub 不计划实现 WebGL 世界查看器。需要理解空间关系时，�
 - Build Profile 默认应该追踪哪些装饰实体和 Block Entity 字段？
 - 在线 checkout/merge 应怎样控制玩家安全、区块更新和崩溃恢复？
 - 游戏内 3D diff 在大型建筑上应如何降级并保持流畅？
-- BlockHub 的纯文本 diff 怎样组织坐标和 NBT 才最适合审查？
-- 标准 GitHub/Gitea PR 与 BlockGit 语义合并应该如何衔接？
-- 自托管服务器和 BlockHub 云服务之间应如何建立可信的游戏身份？
+- Gitea 原生 diff、PR Markdown 摘要和独立完整报告应如何分工？
+- Gitea PR 与 BlockGit 语义合并应该如何衔接并强制检查？
+- 自托管 Minecraft 服务器、BlockGit Identity 和 Gitea 实例之间应如何建立信任？
+- 如何在不 Fork Gitea 的前提下提供足够清晰的大型建筑文本审查？
 - 哪些设计会妨碍真实建筑团队使用？
 
 不必给出完整解决方案。真实使用场景、失败案例和对当前方向的质疑同样欢迎。
