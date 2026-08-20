@@ -193,7 +193,7 @@ Gitea 使用原生文本 diff 和 BlockGit 生成的 PR 报告展示坐标、Blo
 | Pull Request、Issue 与审批 | 可发起/同步 | Gitea 原生提供 |
 | 组织、团队与分支权限 | 执行 Workspace 权限 | Gitea 为仓库授权事实来源 |
 
-Web 端不计划实现 WebGL 世界查看器。需要理解空间关系时，用户可以从 Commit 或 PR 获取标识，并在 Minecraft 中打开对应的 3D diff。BlockHub 若提供，只是上述组件的安装与配置组合，不是独立重写的 Git 托管平台。
+Web 端不计划实现 WebGL 世界查看器。需要理解空间关系时，用户可以从 Commit 或 PR 获取标识，并在 Minecraft 中打开对应的 3D diff。BlockHub 不是一套重新开发的 GitHub/Gitea，而是由 Gitea 和 BlockGit 扩展组件组成的官方一体化部署方案。
 
 ## 当前开发路线
 
